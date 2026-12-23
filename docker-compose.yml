@@ -1,0 +1,83 @@
+name: softplat-bikemonitor
+
+# Pinned image versions (no :latest), as required by the project guidelines.
+# Adjust the exact patch tags if one is not available on your machine.
+services:
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    ports:
+      - "5672:5672"      # AMQP
+      - "15672:15672"    # management UI (http://localhost:15672, user/pass softplat/softplat)
+    environment:
+      RABBITMQ_DEFAULT_USER: softplat
+      RABBITMQ_DEFAULT_PASS: softplat
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:8.0.9
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.0.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"       # dev only
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: ingestion/Dockerfile
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: softplat
+      SPRING_RABBITMQ_PASSWORD: softplat
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  enrichment:
+    build:
+      context: .
+      dockerfile: enrichment/Dockerfile
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: softplat
+      SPRING_RABBITMQ_PASSWORD: softplat
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/bikemonitor
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+    ports:
+      - "8080:8080"
+    depends_on:
+      elasticsearch:
+        condition: service_started
+
+volumes:
+  mongo-data:
+  es-data:
