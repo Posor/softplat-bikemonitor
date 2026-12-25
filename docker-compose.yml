@@ -21,7 +21,7 @@ services:
   mongodb:
     image: mongo:8.0.9
     ports:
-      - "27017:27017"
+      - "27018:27017"
     volumes:
       - mongo-data:/data/db
 
@@ -35,11 +35,17 @@ services:
       - "9200:9200"
     volumes:
       - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
 
   ingestion:
     build:
       context: .
       dockerfile: ingestion/Dockerfile
+    restart: on-failure
     environment:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: softplat
@@ -52,11 +58,12 @@ services:
     build:
       context: .
       dockerfile: enrichment/Dockerfile
+    restart: on-failure
     environment:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: softplat
       SPRING_RABBITMQ_PASSWORD: softplat
-      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/bikemonitor
+      SPRING_MONGODB_URI: mongodb://mongodb:27017/bikemonitor
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
     depends_on:
       rabbitmq:
@@ -64,19 +71,20 @@ services:
       mongodb:
         condition: service_started
       elasticsearch:
-        condition: service_started
+        condition: service_healthy
 
   gateway:
     build:
       context: .
       dockerfile: gateway/Dockerfile
+    restart: on-failure
     environment:
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
     ports:
       - "8080:8080"
     depends_on:
       elasticsearch:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   mongo-data:
