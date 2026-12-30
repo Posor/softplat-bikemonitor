@@ -2,17 +2,23 @@ package it.unipd.dei.softplat.ingestion.client;
 
 import it.unipd.dei.softplat.common.StationReading;
 import it.unipd.dei.softplat.common.Weather;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fetches the live station state from the CityBikes API (no API key). */
+// Fetches the live station state from the CityBikes API (no API key).
 @Component
 public class CityBikesClient {
+
+    private static final Logger log = LoggerFactory.getLogger(CityBikesClient.class);
 
     private final RestClient http = RestClient.create();
 
@@ -30,19 +36,24 @@ public class CityBikesClient {
                     network, s.id(), s.name(),
                     s.latitude(), s.longitude(),
                     s.free_bikes(), s.empty_slots(),
-                    parse(s.timestamp()),
+                    parseTimestamp(s.timestamp()),
                     weather));
         }
         return out;
     }
 
-    private static Instant parse(String ts) {
-        if (ts == null) return Instant.now();
-        try {
-            return Instant.parse(ts);
-        } catch (Exception e) {
-            return Instant.now();
+    // CityBikes sends dates like "2026-12-27T17:25:25.170095+00:00Z", with an extra Z that Java refuses.
+    static Instant parseTimestamp(String raw) {
+        if (raw != null) {
+            String clean = raw.replaceFirst("([+-]\\d{2}:\\d{2})Z$", "$1");
+            try {
+                return OffsetDateTime.parse(clean).toInstant();
+            } catch (DateTimeParseException e) {
+                // unknown format: handled below
+            }
         }
+        log.warn("Unreadable CityBikes timestamp '{}', using the current time", raw);
+        return Instant.now();
     }
 
     // minimal mapping of the CityBikes JSON (unknown fields such as "extra" are ignored)
