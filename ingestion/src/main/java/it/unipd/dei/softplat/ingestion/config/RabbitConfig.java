@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Declares the exchange, the durable queue and the binding, plus a JSON message converter. */
+// Declares the exchange, the durable queue and the binding, plus a JSON message converter.
 @Configuration
 public class RabbitConfig {
 

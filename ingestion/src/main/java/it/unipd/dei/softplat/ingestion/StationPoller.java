@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Periodically polls the two APIs and publishes one message per station to RabbitMQ. */
+// Periodically polls the two APIs and publishes one message per station to RabbitMQ.
 @Component
 public class StationPoller {
 

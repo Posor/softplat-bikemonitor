@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Fetches the current weather for the city from Open-Meteo (no API key). */
+// Fetches the current weather for the city from Open-Meteo (no API key).
 @Component
 public class WeatherClient {
 
